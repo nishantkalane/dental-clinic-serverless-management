@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BrightSmile Dental — Clinical Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%);
+      color: #fff;
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 12px rgba(29, 78, 216, 0.18);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      background: rgba(255,255,255,0.18);
+      width: 38px; height: 38px;
+      border-radius: 10px;
+      display: grid; place-items: center;
+      font-size: 1.25rem;
+    }
+    .brand h1 { margin: 0; font-size: 1.25rem; font-weight: 700; }
+    .brand p { margin: 0; font-size: 0.78rem; color: #bfdbfe; }
+    .nav-link {
+      color: #fff;
+      background: rgba(255,255,255,0.15);
+      padding: 8px 14px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .nav-link:hover { background: rgba(255,255,255,0.25); }
+
+    .container { max-width: 1220px; width: 100%; margin: 28px auto; padding: 0 20px; display: grid; gap: 24px; flex: 1; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .kpi-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .kpi-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 1.75rem; font-weight: 700; color: #0f172a; margin-top: 4px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 26px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.02);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-header h2 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr auto; gap: 16px; align-items: end; }
+    label { display: block; font-size: 0.83rem; font-weight: 600; margin-bottom: 6px; color: #334155; }
+    input, select {
+      width: 100%;
+      padding: 10px 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.92rem;
+    }
+
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 9px 15px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.secondary { background: #1e293b; }
+    button.secondary:hover:not(:disabled) { background: #0f172a; }
+    button.success { background: #15803d; padding: 6px 10px; font-size: 0.78rem; }
+    button.complete { background: #0f766e; padding: 6px 10px; font-size: 0.78rem; }
+    button.danger { background: #dc2626; padding: 6px 10px; font-size: 0.78rem; }
+    button.outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); padding: 6px 11px; font-size: 0.8rem; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #f8fafc; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; display: inline-block; }
+    .BOOKED { background: #dbeafe; color: #1e40af; }
+    .CONFIRMED { background: #dcfce7; color: #15803d; }
+    .COMPLETED { background: #e2e8f0; color: #334155; }
+    .CANCELLED, .NO_SHOW { background: #ffe4e6; color: #be123c; }
+    .actions { display: flex; flex-wrap: wrap; gap: 5px; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 14px 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+      z-index: 999;
+      display: none;
+      max-width: 420px;
+    }
+    .toast.ok { background: #1e3a8a; color: #fff; display: block; }
+    .toast.err { background: #9f1239; color: #fff; display: block; }
+    .auth-box { max-width: 480px; margin: 20px auto; }
+
+    footer {
+      background: #0f172a;
+      color: #94a3b8;
+      padding: 22px 32px;
+      margin-top: auto;
+      font-size: 0.84rem;
+    }
+    .footer-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .footer-inner a {
+      color: #cbd5e1;
+      text-decoration: none;
+      margin-left: 16px;
+      font-weight: 500;
+    }
+    .footer-inner a:hover { color: #ffffff; }
+
+    @media (max-width: 820px) { .kpi-grid { grid-template-columns: 1fr 1fr; } .grid-3 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🩺</div>
+      <div>
+        <h1>BrightSmile Clinical Dashboard</h1>
+        <p>Dentist &amp; Clinic Staff Portal</p>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <span id="docBadge" style="font-size:0.85rem;color:#dbeafe;font-weight:500;"></span>
+      <a href="index.html" class="nav-link">Home</a>
+      <button id="docLogoutBtn" type="button" class="secondary" style="display:none;">Sign Out</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast"></div>
+
+  <div class="container">
+    <!-- DENTIST LOGIN -->
+    <div class="card auth-box" id="loginCard">
+      <div class="card-header">
+        <h2>Doctor / Clinic Staff Sign In</h2>
+      </div>
+      <p style="color:var(--muted);font-size:0.85rem;margin-top:0;">
+        Authorized access for BrightSmile Dental Clinic doctors and staff only.
+      </p>
+      <div style="display:grid;gap:14px;">
+        <div>
+          <label>Doctor Email</label>
+          <input type="email" id="docEmail" placeholder="ananya.sharma@dentalclinic.example.com" />
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="docPassword" placeholder="Doctor@1234" />
+        </div>
+        <button id="docLoginBtn" type="button" style="width:100%;padding:12px;">Sign In to Clinical Dashboard</button>
+      </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dashboardSection" style="display:none;gap:24px;">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Appointments</div>
+          <div class="kpi-val" id="kpiTotal">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Booked / Confirmed</div>
+          <div class="kpi-val" id="kpiActive" style="color:#1d4ed8;">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Completed Visits</div>
+          <div class="kpi-val" id="kpiCompleted" style="color:#15803d;">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Attached Records</div>
+          <div class="kpi-val" id="kpiDocs" style="color:#0d9488;">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Clinic Appointment Schedule &amp; Patient Records</h2>
+            <span style="font-size:0.83rem;color:var(--muted);">Review patient X-rays, update visit status, and attach post-visit prescriptions</span>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div>
+            <label>Filter by Date (optional)</label>
+            <input type="date" id="filterDate" />
+          </div>
+          <div>
+            <label>Filter by Dentist / Chair</label>
+            <select id="filterDentist">
+              <option value="">All Dentists</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button id="applyFilterBtn" type="button">Apply Filter</button>
+            <button id="clearFilterBtn" type="button" class="outline">Show All</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Visit ID</th>
+                <th>Date &amp; Time</th>
+                <th>Patient Info</th>
+                <th>Dentist / Chair</th>
+                <th>Treatment &amp; Clinical Notes</th>
+                <th>Status</th>
+                <th>Medical Records</th>
+                <th>Visit Status Actions</th>
+              </tr>
+            </thead>
+            <tbody id="scheduleBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-inner">
+      <span>&copy; 2026 BrightSmile Dental Clinic &bull; Clinical Staff Portal</span>
+      <div>
+        <a href="index.html">Clinic Home</a>
+        <a href="index.html">Hours &amp; Emergency Support</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const COGNITO_REGION = "ap-southeast-2";
+    const CLIENT_ID = "5fi61po09l4o00h43ag542jl90";
+    const API_BASE = "https://f8gilkl051.execute-api.ap-southeast-2.amazonaws.com";
+
+    let toastTimer;
+    function showToast(msg, isOk = true) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.className = "toast " + (isOk ? "ok" : "err");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.className = "toast"; }, 4500);
+    }
+
+    function getToken() { return localStorage.getItem("dental_doctor_id_token"); }
+
+    async function apiFetch(path, options = {}) {
+      const token = getToken();
+      const res = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { "Authorization": `Bearer ${token}` } : {}),
+          ...(options.headers || {})
+        }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || `Request failed (${res.status})`);
+      return data;
+    }
+
+    document.getElementById("docLoginBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("docLoginBtn");
+      try {
+        const email = document.getElementById("docEmail").value.trim();
+        const password = document.getElementById("docPassword").value;
+        if (!email || !password) return showToast("Enter doctor email and password.", false);
+
+        btn.disabled = true;
+        btn.textContent = "Signing In...";
+        const res = await fetch(`https://cognito-idp.${COGNITO_REGION}.amazonaws.com/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-amz-json-1.1",
+            "X-Amz-Target": "AWSCognitoIdentityProviderService.InitiateAuth"
+          },
+          body: JSON.stringify({
+            AuthFlow: "USER_PASSWORD_AUTH",
+            ClientId: CLIENT_ID,
+            AuthParameters: { USERNAME: email, PASSWORD: password }
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "Sign in failed");
+
+        const idToken = data.AuthenticationResult.IdToken;
+        const claims = JSON.parse(atob(idToken.split(".")[1]));
+        const groups = claims["cognito:groups"] || [];
+        if (!groups.includes("Dentists")) {
+          throw new Error("Access Denied: Only authorized clinic doctors can sign in here.");
+        }
+
+        localStorage.setItem("dental_doctor_id_token", idToken);
+        localStorage.setItem("dental_doctor_email", email);
+        showToast("Signed in to Clinical Dashboard.");
+        await initDashboard();
+      } catch (err) {
+        showToast(err.message, false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign In to Clinical Dashboard";
+      }
+    });
+
+    document.getElementById("docLogoutBtn").addEventListener("click", () => {
+      localStorage.removeItem("dental_doctor_id_token");
+      localStorage.removeItem("dental_doctor_email");
+      location.reload();
+    });
+
+    async function loadDentistFilter() {
+      const data = await apiFetch("/dentists");
+      const sel = document.getElementById("filterDentist");
+      sel.innerHTML = `<option value="">All Dentists</option>` + (data.dentists || []).map(d =>
+        `<option value="${d.dentist_id}">${d.full_name} (${d.chair_number})</option>`
+      ).join("");
+    }
+
+    async function loadSchedule() {
+      const date = document.getElementById("filterDate").value;
+      const dentistId = document.getElementById("filterDentist").value;
+      const qs = new URLSearchParams();
+      if (date) qs.set("date", date);
+      if (dentistId) qs.set("dentist_id", dentistId);
+
+      const data = await apiFetch(`/appointments?${qs.toString()}`);
+      const list = data.appointments || [];
+
+      document.getElementById("kpiTotal").textContent = list.length;
+      document.getElementById("kpiActive").textContent = list.filter(a => a.status === "BOOKED" || a.status === "CONFIRMED").length;
+      document.getElementById("kpiCompleted").textContent = list.filter(a => a.status === "COMPLETED").length;
+      document.getElementById("kpiDocs").textContent = list.filter(a => Boolean(a.document_s3_key)).length;
+
+      const tbody = document.getElementById("scheduleBody");
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:24px;">No appointments found for this filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(a => `
+        <tr>
+          <td><strong>#${a.appointment_id}</strong></td>
+          <td><strong>${a.appointment_date}</strong><br><span style="color:var(--muted);font-size:0.82rem;">${a.start_time.slice(0,5)} – ${a.end_time.slice(0,5)} IST</span></td>
+          <td><strong>${a.patient_name}</strong><br><small style="color:var(--muted);">${a.patient_email}</small><br><small style="color:var(--muted);">${a.patient_phone}</small></td>
+          <td>${a.dentist_name}<br><span style="color:var(--muted);font-size:0.82rem;">${a.chair_number}</span></td>
+          <td><strong>${a.treatment_type}</strong><br><small style="color:#475569;">${a.notes || 'No clinical notes'}</small></td>
+          <td><span class="badge ${a.status}">${a.status}</span></td>
+          <td>
+            ${a.document_s3_key ? `<button class="outline" onclick="viewDoc(${a.appointment_id})" style="margin-bottom:6px;">📄 View Record</button><br>` : ''}
+            <label style="font-size:0.74rem;margin-bottom:2px;color:var(--muted);">Upload Prescription:</label>
+            <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onchange="uploadPrescription(${a.appointment_id}, this)" style="font-size:0.75rem;padding:4px;" />
+          </td>
+          <td>
+            <div class="actions">
+              <button class="success" onclick="updateStatus(${a.appointment_id}, 'CONFIRMED')">✓ Confirm</button>
+              <button class="complete" onclick="updateStatus(${a.appointment_id}, 'COMPLETED')">★ Complete</button>
+              <button class="danger" onclick="updateStatus(${a.appointment_id}, 'NO_SHOW')">No-Show</button>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    window.updateStatus = async (id, status) => {
+      try {
+        await apiFetch(`/appointments/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+        showToast(`Visit #${id} marked as ${status}.`);
+        await loadSchedule();
+      } catch (err) { showToast(err.message, false); }
+    };
+
+    window.viewDoc = async (id) => {
+      try {
+        showToast("Opening patient medical file...");
+        const data = await apiFetch(`/appointments/${id}/document`);
+        window.open(data.viewUrl, "_blank", "noopener,noreferrer");
+      } catch (err) { showToast(err.message, false); }
+    };
+
+    window.uploadPrescription = async (id, inputEl) => {
+      if (!inputEl.files.length) return;
+      try {
+        showToast("Uploading prescription...");
+        const file = inputEl.files[0];
+        const presigned = await apiFetch("/documents/presigned-url", {
+          method: "POST",
+          body: JSON.stringify({ folder: "prescriptions", fileName: file.name, contentType: file.type || "application/octet-stream" })
+        });
+        const putRes = await fetch(presigned.uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+          body: file
+        });
+        if (!putRes.ok) throw new Error("Upload failed.");
+        await apiFetch(`/appointments/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ document_s3_key: presigned.s3Key })
+        });
+        showToast(`Prescription attached to Visit #${id}!`);
+        await loadSchedule();
+      } catch (err) { showToast(err.message, false); }
+    };
+
+    document.getElementById("applyFilterBtn").addEventListener("click", loadSchedule);
+    document.getElementById("clearFilterBtn").addEventListener("click", () => {
+      document.getElementById("filterDate").value = "";
+      document.getElementById("filterDentist").value = "";
+      loadSchedule();
+    });
+
+    async function initDashboard() {
+      const token = getToken();
+      if (!token) return;
+      document.getElementById("loginCard").style.display = "none";
+      document.getElementById("dashboardSection").style.display = "grid";
+      document.getElementById("docBadge").textContent = `Doctor: ${localStorage.getItem("dental_doctor_email") || ""}`;
+      document.getElementById("docLogoutBtn").style.display = "inline-block";
+
+      // Auto-sync logged-in Cognito doctor into RDS Dentists (if POST /dentists route is enabled)
+      try {
+        const claims = JSON.parse(atob(token.split(".")[1]));
+        await apiFetch("/dentists", {
+          method: "POST",
+          body: JSON.stringify({
+            full_name: claims.name || (claims.email || "").split("@")[0],
+            email: claims.email,
+            specialty: "General & Preventive Dentistry",
+            chair_number: "Chair 1"
+          })
+        });
+      } catch (_) { /* Safe no-op if POST /dentists route is not added in API Gateway */ }
+
+      await loadDentistFilter();
+      await loadSchedule();
+    }
+
+    initDashboard();
+  </script>
+</body>
+</html>

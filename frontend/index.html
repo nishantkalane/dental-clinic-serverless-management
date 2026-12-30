@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BrightSmile Dental Clinic — Appointments &amp; Patient Care</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.6;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    /* Header */
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #0d9488;
+      text-decoration: none;
+    }
+    .brand span {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: #64748b;
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .btn-primary {
+      background: #0d9488;
+      color: #ffffff;
+      padding: 10px 20px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+      transition: background 0.15s;
+    }
+    .btn-primary:hover { background: #0f766e; }
+    .btn-subtle {
+      color: #475569;
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 500;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+    }
+    .btn-subtle:hover { background: #f1f5f9; color: #0f172a; }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, #0f766e 0%, #115e59 55%, #1e3a8a 100%);
+      color: #ffffff;
+      padding: 68px 24px 76px;
+      text-align: center;
+    }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+    .hero h1 {
+      font-size: 2.4rem;
+      font-weight: 800;
+      max-width: 720px;
+      margin: 0 auto 14px;
+      line-height: 1.2;
+    }
+    .hero p {
+      font-size: 1.05rem;
+      color: #e2e8f0;
+      max-width: 620px;
+      margin: 0 auto 28px;
+    }
+    .hero-cta {
+      display: inline-block;
+      background: #ffffff;
+      color: #0f766e;
+      padding: 14px 28px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 1rem;
+      text-decoration: none;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+    }
+    .hero-cta:hover { background: #f0fdfa; }
+
+    /* Main Content */
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 44px 24px;
+      flex: 1;
+    }
+    .section-title {
+      font-size: 1.45rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #0f172a;
+    }
+    .section-sub {
+      color: #64748b;
+      font-size: 0.95rem;
+      margin-bottom: 24px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+      margin-bottom: 44px;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card h3 {
+      font-size: 1.08rem;
+      margin-bottom: 8px;
+      color: #0f766e;
+    }
+    .card p, .card li {
+      font-size: 0.92rem;
+      color: #475569;
+    }
+    .card ul {
+      padding-left: 18px;
+      margin-top: 8px;
+    }
+    .card li { margin-bottom: 6px; }
+
+    .patient-banner {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-left: 5px solid #0d9488;
+      border-radius: 12px;
+      padding: 28px 32px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+    }
+    .patient-banner h2 {
+      font-size: 1.3rem;
+      margin-bottom: 6px;
+    }
+    .patient-banner p {
+      color: #475569;
+      font-size: 0.94rem;
+      max-width: 620px;
+    }
+
+    /* Footer */
+    footer {
+      background: #0f172a;
+      color: #cbd5e1;
+      padding: 32px 24px;
+      margin-top: auto;
+      font-size: 0.88rem;
+    }
+    .footer-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .footer-col h4 {
+      color: #ffffff;
+      font-size: 0.95rem;
+      margin-bottom: 8px;
+    }
+    .footer-col a {
+      color: #94a3b8;
+      text-decoration: none;
+      display: block;
+      margin-bottom: 4px;
+    }
+    .footer-col a:hover { color: #ffffff; }
+    .footer-bottom {
+      max-width: 1080px;
+      margin: 20px auto 0;
+      padding-top: 16px;
+      border-top: 1px solid #1e293b;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      color: #94a3b8;
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="index.html" class="brand">
+      BrightSmile Dental Clinic
+      <span>Comprehensive Family &amp; Restorative Dentistry</span>
+    </a>
+    <nav class="nav-actions">
+      <a href="patient.html" class="btn-primary">Book Appointment / Patient Login</a>
+      <a href="doctor.html" class="btn-subtle">Doctor Login</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="hero-badge">Mon – Sat: 9:00 AM – 5:00 PM • Same-Day Emergency Care</div>
+    <h1>Modern Dental Care &amp; Seamless Online Appointment Scheduling</h1>
+    <p>Book 30-minute chair-side consultations with our dental specialists, upload prior X-rays securely, and access your prescriptions and treatment records anytime.</p>
+    <a href="patient.html" class="hero-cta">Book an Appointment Now</a>
+  </section>
+
+  <main class="container">
+    <h2 class="section-title">Clinical Departments &amp; Treatments</h2>
+    <p class="section-sub">Evidence-based dental treatments delivered by experienced specialists across dedicated clinical chairs.</p>
+
+    <div class="grid-3">
+      <div class="card">
+        <h3>Preventive &amp; General Dentistry</h3>
+        <p>Routine oral exams, ultrasonic scaling and polishing, digital dental X-rays, and personalized preventive care plans.</p>
+      </div>
+      <div class="card">
+        <h3>Endodontics &amp; Restorative Care</h3>
+        <p>Single-sitting painless root canal therapy, tooth-colored composite fillings, ceramic crowns, and bridges.</p>
+      </div>
+      <div class="card">
+        <h3>Orthodontics &amp; Oral Surgery</h3>
+        <p>Clear aligners, ceramic braces, wisdom tooth extraction, and dental implant consultations.</p>
+      </div>
+    </div>
+
+    <h2 class="section-title">Hospital Information</h2>
+    <p class="section-sub">Everything you need to know before your visit.</p>
+
+    <div class="grid-3">
+      <div class="card">
+        <h3>Visiting Hours</h3>
+        <ul>
+          <li><strong>Monday – Friday:</strong> 9:00 AM – 5:00 PM</li>
+          <li><strong>Saturday:</strong> 9:00 AM – 4:00 PM</li>
+          <li><strong>Sunday:</strong> Emergency On-Call Only</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Location &amp; Contact</h3>
+        <ul>
+          <li><strong>Address:</strong> 2nd Floor, HealthCare Plaza, MG Road</li>
+          <li><strong>Appointments Desk:</strong> +91 20 2745 8900</li>
+          <li><strong>Support Email:</strong> care@brightsmiledental.in</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Patient Guidelines</h3>
+        <ul>
+          <li>Arrive 10 minutes prior to your 30-minute slot.</li>
+          <li>Upload prior X-rays or consent forms online before arrival.</li>
+          <li>Instant email confirmations and reminders sent on booking.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="patient-banner">
+      <div>
+        <h2>Ready to Schedule Your Visit?</h2>
+        <p>Sign in to the Patient Portal to choose your specialist, pick an open 30-minute slot, and manage your medical records.</p>
+      </div>
+      <a href="patient.html" class="btn-primary">Patient Login &amp; Booking</a>
+    </div>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>BrightSmile Dental Clinic</h4>
+        <p>2nd Floor, HealthCare Plaza, MG Road<br />Mon – Sat, 9:00 AM – 5:00 PM</p>
+      </div>
+      <div class="footer-col">
+        <h4>Patient Services</h4>
+        <a href="patient.html">Book Dental Appointment</a>
+        <a href="patient.html">Patient Portal &amp; Medical Records</a>
+      </div>
+      <div class="footer-col">
+        <h4>Staff Access</h4>
+        <a href="doctor.html">Doctor Portal Login</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; 2026 BrightSmile Dental Clinic. All rights reserved.</span>
+      <span>Emergency Helpline: +91 20 2745 8999</span>
+    </div>
+  </footer>
+
+</body>
+</html>
