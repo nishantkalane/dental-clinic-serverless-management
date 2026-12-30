@@ -20,6 +20,14 @@ lambdas/dental_api_handler.py
                           Main API Gateway Lambda
 lambdas/upcoming_checker.py
                           Scheduled appointment reminder Lambda
+lambdas/cognito_auto_confirm.py
+                          Cognito pre-sign-up trigger
+infrastructure/database.sql
+                          MySQL schema and constraints
+infrastructure/template.yaml
+                          AWS SAM infrastructure template
+scripts/deploy.ps1        SAM deployment helper
+tests/                    Focused Python unit tests
 layer/pymysql-layer.zip    Deployable AWS Lambda PyMySQL layer package
 layer/python/             PyMySQL layer source
 README.md
@@ -92,12 +100,14 @@ flowchart LR
 
 ## Frontend Configuration
 
-Set these constants in `frontend/patient.html` and `frontend/doctor.html`:
+Set deployment values in `frontend/config.js`:
 
 ```javascript
-const COGNITO_REGION = "your-region";
-const CLIENT_ID = "your-cognito-app-client-id";
-const API_BASE = "https://your-api-gateway-stage";
+window.DENTAL_CONFIG = {
+  COGNITO_REGION: "your-region",
+  COGNITO_CLIENT_ID: "your-cognito-app-client-id",
+  API_BASE: "https://your-api-gateway-stage"
+};
 ```
 
 The static HTML files can be hosted by Amazon S3 or any static web server.
@@ -116,7 +126,25 @@ The application expects these MySQL tables:
 
 ```powershell
 python -m compileall -q lambdas
+python -m unittest discover -s tests -v
 ```
+
+## Deploy with AWS SAM
+
+1. Create the RDS MySQL instance and allow inbound MySQL access from the Lambda function network.
+2. Run `infrastructure/database.sql` against MySQL to create the tables.
+3. Deploy the serverless resources:
+
+```powershell
+.\scripts\deploy.ps1 `
+  -StackName dental-clinic-prod `
+  -DBHost database.example.ap-southeast-2.rds.amazonaws.com `
+  -DBUser your_db_user `
+  -DBPassword "replace-me"
+```
+
+4. Use the SAM output values to update `frontend/config.js`.
+5. Upload `frontend/` to an S3 static website or host it behind CloudFront.
 
 ## Security
 

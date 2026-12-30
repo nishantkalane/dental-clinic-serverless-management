@@ -1,0 +1,278 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: BrightSmile serverless dental clinic API and supporting resources
+
+Parameters:
+  DBHost:
+    Type: String
+  DBUser:
+    Type: String
+  DBPassword:
+    Type: String
+    NoEcho: true
+  DBName:
+    Type: String
+    Default: dental_clinic_db
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures:
+      - arm64
+    Timeout: 30
+    MemorySize: 512
+
+Resources:
+  DocumentBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ["*"]
+            AllowedMethods: ["PUT", "GET", "HEAD"]
+            AllowedOrigins: ["*"]
+            MaxAge: 300
+
+  AppointmentTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: DentalAppointmentAlerts
+
+  DentalUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: BrightSmile-Dental-Users
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+        - Name: name
+          AttributeDataType: String
+          Required: false
+          Mutable: true
+      LambdaConfig:
+        PreSignUp: !GetAtt CognitoAutoConfirm.Arn
+
+  DentistsGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Dentists
+      Description: Authorized dental clinic staff
+      UserPoolId: !Ref DentalUserPool
+
+  DentalAppClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: BrightSmile-Web
+      UserPoolId: !Ref DentalUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_SRP_AUTH
+
+  CognitoAutoConfirm:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: DentalCognitoAutoConfirm
+      Handler: cognito_auto_confirm.lambda_handler
+      CodeUri: ../lambdas/
+      Policies:
+        - AWSLambdaBasicExecutionRole
+
+  CognitoInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref CognitoAutoConfirm
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt DentalUserPool.Arn
+
+  PyMySQLLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: DentalPyMySQL
+      Description: PyMySQL dependency for dental Lambda functions
+      ContentUri: ../layer/
+      CompatibleRuntimes:
+        - python3.12
+      CompatibleArchitectures:
+        - arm64
+    Metadata:
+      BuildMethod: python3.12
+
+  DentalAPIHandler:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: DentalAPIHandler
+      Handler: dental_api_handler.lambda_handler
+      CodeUri: ../lambdas/
+      Layers:
+        - !Ref PyMySQLLayer
+      Environment:
+        Variables:
+          DB_HOST: !Ref DBHost
+          DB_USER: !Ref DBUser
+          DB_PASS: !Ref DBPassword
+          DB_NAME: !Ref DBName
+          S3_BUCKET: !Ref DocumentBucket
+          SNS_TOPIC_ARN: !Ref AppointmentTopic
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - S3CrudPolicy:
+            BucketName: !Ref DocumentBucket
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AppointmentTopic.TopicName
+      Events:
+        ListDentists:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DentalHttpApi
+            Path: /dentists
+            Method: GET
+        SyncDentist:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DentalHttpApi
+            Path: /dentists
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+        ListAppointments:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DentalHttpApi
+            Path: /appointments
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        CreateAppointment:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DentalHttpApi
+            Path: /appointments
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+        UpdateAppointment:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DentalHttpApi
+            Path: /appointments/{id}
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoAuthorizer
+        ListSlots:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DentalHttpApi
+            Path: /slots
+            Method: GET
+        CreateUploadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DentalHttpApi
+            Path: /documents/presigned-url
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
+        ViewDocument:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DentalHttpApi
+            Path: /appointments/{id}/document
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+
+  UpcomingAppointmentChecker:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: UpcomingAppointmentChecker
+      Handler: upcoming_checker.lambda_handler
+      CodeUri: ../lambdas/
+      Layers:
+        - !Ref PyMySQLLayer
+      Environment:
+        Variables:
+          DB_HOST: !Ref DBHost
+          DB_USER: !Ref DBUser
+          DB_PASS: !Ref DBPassword
+          DB_NAME: !Ref DBName
+          SNS_TOPIC_ARN: !Ref AppointmentTopic
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AppointmentTopic.TopicName
+      Events:
+        DayBeforeReminder:
+          Type: Schedule
+          Properties:
+            Schedule: cron(0 18 * * ? *)
+            Input: '{"mode":"DAY_BEFORE"}'
+        MorningDigest:
+          Type: Schedule
+          Properties:
+            Schedule: cron(30 2 * * ? *)
+            Input: '{"mode":"MORNING_DIGEST"}'
+        ThirtyMinuteChecker:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+            Input: '{"mode":"THIRTY_MIN_DOCTOR"}'
+
+  DentalHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - DELETE
+          - OPTIONS
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+      Auth:
+        Authorizers:
+          CognitoAuthorizer:
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${DentalUserPool}"
+              audience:
+                - !Ref DentalAppClient
+            IdentitySource: "$request.header.Authorization"
+
+Outputs:
+  ApiBaseUrl:
+    Description: Base URL for the dental API
+    Value: !Sub "https://${DentalHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  CognitoRegion:
+    Value: !Ref AWS::Region
+  CognitoUserPoolId:
+    Value: !Ref DentalUserPool
+  CognitoClientId:
+    Value: !Ref DentalAppClient
+  DocumentBucketName:
+    Value: !Ref DocumentBucket
+  SNSTopicArn:
+    Value: !Ref AppointmentTopic

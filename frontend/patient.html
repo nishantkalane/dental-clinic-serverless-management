@@ -411,10 +411,11 @@
     </div>
   </footer>
 
+  <script src="config.js"></script>
   <script>
-    const COGNITO_REGION = "ap-southeast-2";
-    const CLIENT_ID = "5fi61po09l4o00h43ag542jl90";
-    const API_BASE = "https://f8gilkl051.execute-api.ap-southeast-2.amazonaws.com";
+    const COGNITO_REGION = window.DENTAL_CONFIG.COGNITO_REGION;
+    const CLIENT_ID = window.DENTAL_CONFIG.COGNITO_CLIENT_ID;
+    const API_BASE = window.DENTAL_CONFIG.API_BASE;
     const COGNITO_URL = `https://cognito-idp.${COGNITO_REGION}.amazonaws.com/`;
 
     const TREATMENT_DURATIONS = {
@@ -779,7 +780,7 @@
           const presigned = await apiFetch("/documents/presigned-url", {
             method: "POST",
             body: JSON.stringify({
-              folder: "patient-records",
+              folder: "xrays",
               fileName: file.name,
               contentType: file.type || "application/octet-stream"
             })

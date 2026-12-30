@@ -20,6 +20,7 @@ SNS_TOPIC_ARN = os.environ.get("SNS_TOPIC_ARN", "").strip()
 
 ALLOWED_FOLDERS = {"xrays", "consent-forms", "prescriptions"}
 ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".webp"}
+ALLOWED_STATUSES = {"BOOKED", "CONFIRMED", "COMPLETED", "NO_SHOW", "CANCELLED"}
 
 
 def get_db():
@@ -43,6 +44,14 @@ def json_default(obj):
         minutes, seconds = divmod(remainder, 60)
         return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
     return str(obj)
+
+
+def time_ranges_overlap(start_a, end_a, start_b, end_b):
+    start_a = str(start_a)[:5]
+    end_a = str(end_a)[:5]
+    start_b = str(start_b)[:5]
+    end_b = str(end_b)[:5]
+    return start_a < end_b and end_a > start_b
 
 
 def response(status_code, payload):
@@ -143,15 +152,16 @@ def lambda_handler(event, context):
                 with conn.cursor() as cur:
                     cur.execute(
                         """
-                        INSERT INTO Dentists (full_name, email, specialty, chair_number, is_active)
-                        VALUES (%s, %s, %s, %s, TRUE)
+                        INSERT INTO Dentists (cognito_sub, full_name, email, specialty, chair_number, is_active)
+                        VALUES (%s, %s, %s, %s, %s, TRUE)
                         ON DUPLICATE KEY UPDATE
+                            cognito_sub = VALUES(cognito_sub),
                             full_name = VALUES(full_name),
                             specialty = VALUES(specialty),
                             chair_number = VALUES(chair_number),
                             is_active = TRUE
                         """,
-                        (full_name, email, specialty, chair_number),
+                        (user["sub"] or None, full_name, email, specialty, chair_number),
                     )
                     cur.execute(
                         "SELECT dentist_id, full_name, email, specialty, chair_number FROM Dentists WHERE email = %s",
@@ -212,6 +222,39 @@ def lambda_handler(event, context):
                     )
                     return response(200, {"role": "Patient", "patient": patient, "appointments": cur.fetchall()})
 
+            # 2A. PUBLIC SLOT AVAILABILITY (GET /slots)
+            if method == "GET" and path.endswith("/slots"):
+                date_filter = (query_params.get("date") or "").strip()
+                dentist_id = (query_params.get("dentist_id") or "").strip()
+                if not date_filter or not dentist_id:
+                    return response(400, {"message": "date and dentist_id are required."})
+
+                try:
+                    datetime.datetime.strptime(date_filter, "%Y-%m-%d")
+                    dentist_id_int = int(dentist_id)
+                except (ValueError, TypeError):
+                    return response(400, {"message": "Invalid date or dentist_id."})
+
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        SELECT appointment_id, appointment_date, start_time, end_time, status
+                        FROM Appointments
+                        WHERE dentist_id = %s
+                          AND appointment_date = %s
+                          AND status NOT IN ('CANCELLED', 'NO_SHOW')
+                        ORDER BY start_time ASC
+                        """,
+                        (dentist_id_int, date_filter),
+                    )
+                    appointments = cur.fetchall()
+                return response(200, {
+                    "dentist_id": dentist_id_int,
+                    "appointment_date": date_filter,
+                    "booked_ranges": appointments,
+                    "appointments": appointments,
+                })
+
             # 3. BOOK APPOINTMENT (POST /appointments)
             if method == "POST" and path.endswith("/appointments"):
                 body = json.loads(event.get("body") or "{}")
@@ -219,13 +262,30 @@ def lambda_handler(event, context):
                 dob = (body.get("date_of_birth") or "").strip() or None
                 patient = ensure_patient_record(conn, user, phone=phone, dob=dob)
 
-                dentist_id = int(body["dentist_id"])
+                try:
+                    dentist_id = int(body["dentist_id"])
+                except (KeyError, TypeError, ValueError):
+                    return response(400, {"message": "A valid dentist_id is required."})
                 appt_date = body["appointment_date"].strip()
                 start_time = body["start_time"].strip()
                 end_time = body.get("end_time", "").strip()
+                try:
+                    duration_minutes = int(body.get("duration_minutes") or 30)
+                except (TypeError, ValueError):
+                    return response(400, {"message": "duration_minutes must be a number."})
+                if duration_minutes < 30 or duration_minutes > 180:
+                    return response(400, {"message": "duration_minutes must be between 30 and 180."})
                 if not end_time:
                     dt_start = datetime.datetime.strptime(start_time[:5], "%H:%M")
-                    end_time = (dt_start + datetime.timedelta(minutes=30)).strftime("%H:%M:%S")
+                    end_time = (dt_start + datetime.timedelta(minutes=duration_minutes)).strftime("%H:%M:%S")
+                try:
+                    dt_start = datetime.datetime.strptime(start_time[:5], "%H:%M")
+                    dt_end = datetime.datetime.strptime(end_time[:5], "%H:%M")
+                    datetime.datetime.strptime(appt_date, "%Y-%m-%d")
+                except ValueError:
+                    return response(400, {"message": "appointment_date, start_time, and end_time must use valid formats."})
+                if dt_end <= dt_start:
+                    return response(400, {"message": "end_time must be after start_time."})
 
                 treatment_type = body["treatment_type"].strip()
                 notes = (body.get("notes") or "").strip()
@@ -240,13 +300,55 @@ def lambda_handler(event, context):
                     try:
                         cur.execute(
                             """
-                            INSERT INTO Appointments
-                            (patient_id, dentist_id, appointment_date, start_time, end_time, treatment_type, notes, document_s3_key)
-                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                            SELECT appointment_id
+                            FROM Appointments
+                            WHERE dentist_id = %s
+                              AND appointment_date = %s
+                              AND status NOT IN ('CANCELLED', 'NO_SHOW')
+                              AND start_time < %s
+                              AND end_time > %s
+                            LIMIT 1
                             """,
-                            (patient["patient_id"], dentist_id, appt_date, start_time, end_time, treatment_type, notes, doc_key),
+                            (dentist_id, appt_date, end_time, start_time),
                         )
-                        appt_id = cur.lastrowid
+                        if cur.fetchone():
+                            return response(409, {"message": "That appointment overlaps an existing booking. Please pick another slot."})
+
+                        cur.execute(
+                            """
+                            SELECT appointment_id
+                            FROM Appointments
+                            WHERE dentist_id = %s
+                              AND appointment_date = %s
+                              AND start_time = %s
+                              AND status = 'CANCELLED'
+                            LIMIT 1
+                            """,
+                            (dentist_id, appt_date, start_time),
+                        )
+                        cancelled = cur.fetchone()
+                        if cancelled:
+                            appt_id = cancelled["appointment_id"]
+                            cur.execute(
+                                """
+                                UPDATE Appointments
+                                SET patient_id = %s, end_time = %s, treatment_type = %s, notes = %s,
+                                    document_s3_key = %s, status = 'BOOKED',
+                                    day_before_sent = FALSE, morning_sent = FALSE, reminder_sent = FALSE
+                                WHERE appointment_id = %s
+                                """,
+                                (patient["patient_id"], end_time, treatment_type, notes, doc_key, appt_id),
+                            )
+                        else:
+                            cur.execute(
+                                """
+                                INSERT INTO Appointments
+                                (patient_id, dentist_id, appointment_date, start_time, end_time, treatment_type, notes, document_s3_key)
+                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                                """,
+                                (patient["patient_id"], dentist_id, appt_date, start_time, end_time, treatment_type, notes, doc_key),
+                            )
+                            appt_id = cur.lastrowid
                     except pymysql.err.IntegrityError as ie:
                         if ie.args[0] == 1062:
                             return response(409, {"message": "That time slot is already booked for this dentist. Please pick another slot."})
@@ -284,6 +386,8 @@ def lambda_handler(event, context):
 
                 if "status" in body:
                     new_status = body["status"].strip().upper()
+                    if new_status not in ALLOWED_STATUSES:
+                        return response(400, {"message": f"Status must be one of: {', '.join(sorted(ALLOWED_STATUSES))}"})
                     if not user["is_dentist"] and new_status != "CANCELLED":
                         return response(403, {"message": "Patients can only cancel their own appointments."})
                     if not user["is_dentist"]:
